@@ -1,5 +1,6 @@
 # Copyright 2025, Battelle Energy Alliance, LLC, ALL RIGHTS RESERVED
 import numpy as np 
+from core_design.shielding_inputs import validate_resolved_shielding_thickness
 
 def ellipsoid_shell(a, b, c):
     return 4*np.pi*np.power(((a*b)**1.6 + (a*c)**1.6 + (b*c)**1.6)/3, 1/1.6)
@@ -8,7 +9,7 @@ def circle_area(r):
     return (np.pi) * r **2
 
 
-def materials_densities(material):
+def materials_densities(material, params=None):
     material_densities = {
     "stainless_steel": 8.0,  # Approximate density of stainless steel
     "SS316": 8.0,            # Approximate density of SS316
@@ -19,7 +20,23 @@ def materials_densities(material):
     "B4C_natural": 2.52,     # Approximate density of boron carbide
     "WEP": 1.1,              # WEP density (water extended polymer)
     }
-    return material_densities[material] # in gram/cm^3
+    if material == 'WEP' and params is not None:
+        density = float(params.get('WEP Nominal Density', material_densities['WEP']))
+        if not np.isfinite(density) or density <= 0:
+            raise ValueError('WEP Nominal Density must be finite and positive.')
+        return density
+    if material in material_densities or params is None:
+        return material_densities[material] # in gram/cm^3
+    # Resolve additional shielding materials only when needed. Normal fixed
+    # examples retain their existing density lookup without importing OpenMC.
+    from core_design.openmc_materials_database import collect_shielding_materials_data
+    catalog = collect_shielding_materials_data(params)
+    if material not in catalog:
+        raise KeyError(f'Unknown shielding material {material!r}.')
+    density = float(catalog[material].density)
+    if not np.isfinite(density) or density <= 0:
+        raise ValueError(f'Shielding material {material!r} must have finite positive density.')
+    return density
 
 def material_specific_heat(material):
     material_cp = {
@@ -28,21 +45,36 @@ def material_specific_heat(material):
     }
     return material_cp[material]  # J/(kg·K)
 
-def cylinder_annulus_mass(outer_radius , inner_radius,height, material ):
+def cylinder_annulus_mass(outer_radius , inner_radius,height, material, params=None):
 
     volume = 3.14* (outer_radius**2 - inner_radius**2) * height
-    mass = volume* materials_densities(material)/1000  # kg
+    mass = volume* materials_densities(material, params=params)/1000  # kg
     return mass # in kg
 
 def calculate_shielding_masses(params):
-    params['In Vessel Shield Mass'] = cylinder_annulus_mass(params['In Vessel Shield Outer Radius'],\
-    params['In Vessel Shield Inner Radius'], params['Vessel Height'], params['In Vessel Shield Material'] )
-    params['Outer Shield Outer Radius'] = params['Out Of Vessel Shield Thickness'] + params['Vessels Total Radius']
-    params['Outer Shield Inner Radius'] = params['Outer Shield Outer Radius'] - params['Out Of Vessel Shield Thickness']
+    """Calculate shield masses, with an open-top outer side and bottom shield.
 
-    outer_shield_mass = cylinder_annulus_mass(params['Outer Shield Outer Radius'], params['Outer Shield Inner Radius'],\
-    params['Vessels Total Height'], params['Out Of Vessel Shield Material']) 
-    params['Out Of Vessel Shield Mass'] = params['Out Of Vessel Shield Effective Density Factor'] * outer_shield_mass
+    Dimensions are in cm, material densities in g/cm^3, and masses in kg.
+    The bottom spans the full outer radius and has the same thickness as the
+    side wall. No top shield is included, leaving the service/RVACS path open.
+    """
+    thickness = validate_resolved_shielding_thickness(params)
+    params['In Vessel Shield Mass'] = cylinder_annulus_mass(params['In Vessel Shield Outer Radius'],\
+    params['In Vessel Shield Inner Radius'], params['Vessel Height'], params['In Vessel Shield Material'], params=params)
+
+    inner_radius = params['Vessels Total Radius']
+    outer_radius = inner_radius + thickness
+    params['Outer Shield Outer Radius'] = outer_radius
+    params['Outer Shield Inner Radius'] = inner_radius
+
+    side_volume = np.pi * (outer_radius**2 - inner_radius**2) * params['Vessels Total Height']
+    bottom_volume = np.pi * outer_radius**2 * thickness
+    params['Out Of Vessel Shield Mass'] = (
+        (side_volume + bottom_volume)
+        * materials_densities(params['Out Of Vessel Shield Material'], params=params)
+        * params['Out Of Vessel Shield Effective Density Factor']
+        / 1000
+    )
 
 def mass_flow_rate(params):
     loop_factor = 1

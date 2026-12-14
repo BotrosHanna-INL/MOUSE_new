@@ -656,7 +656,22 @@ PARAMS_REGISTRY = {
     # =========================================================
     'Fuel Lifetime': {
         'group': 'Physics Results', 'units': 'days',
-        'description': 'Estimated fuel cycle length — time for the 3D-corrected keff to fall to 1.0',
+        'description': 'Operating lifetime in days. For depletion-derived results, consult Fuel Lifetime Status: extrapolated predictions and simulated-endpoint lower bounds cannot be used for costs; a subcritical start reports zero.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'Fuel Lifetime Status': {
+        'group': 'Physics Results', 'units': '',
+        'description': 'Whether depletion-derived lifetime is an interpolated k=1 crossing, an extrapolated prediction, a simulated-endpoint lower bound, or a subcritical beginning-of-life result.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'Fuel Lifetime Extrapolated': {
+        'group': 'Physics Results', 'units': '',
+        'description': 'True when the reported lifetime is a provisional prediction beyond the simulated depletion endpoint; cost estimation is blocked.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'Fuel Lifetime Simulated Endpoint (days)': {
+        'group': 'Physics Results', 'units': 'days',
+        'description': 'Last simulated depletion time, retained alongside the lifetime result so predictions beyond the calculation can be identified.',
         'source': 'Calculated', 'hidden': False, 'array_mode': None},
 
     'Depletion Time Steps': {
@@ -1033,6 +1048,11 @@ PARAMS_REGISTRY = {
     # =========================================================
     # Shielding
     # =========================================================
+    'Dynamic Shielding Calculation': {
+        'group': 'Shielding', 'units': '',
+        'description': 'Estimate out-of-vessel thickness when True; omit the outer thickness input. False (default) requires a supplied thickness. In-vessel thickness remains user-defined.',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
     'In Vessel Shield Thickness': {
         'group': 'Shielding', 'units': 'cm',
         'description': 'Thickness of the in-vessel radiation shield (0 if none)',
@@ -1060,7 +1080,7 @@ PARAMS_REGISTRY = {
 
     'Out Of Vessel Shield Thickness': {
         'group': 'Shielding', 'units': 'cm',
-        'description': 'Thickness of the out-of-vessel radiation shield',
+        'description': 'Thickness of the out-of-vessel side and bottom radiation shield (open top). Required in fixed mode; omit in dynamic mode. Zero is allowed with a warning.',
         'source': 'User Input', 'hidden': False, 'array_mode': None},
 
     'Out Of Vessel Shield Material': {
@@ -1075,7 +1095,7 @@ PARAMS_REGISTRY = {
 
     'Out Of Vessel Shield Mass': {
         'group': 'Shielding', 'units': 'kg',
-        'description': 'Total mass of the out-of-vessel radiation shield',
+        'description': 'Total mass of the out-of-vessel side and bottom radiation shield (open top)',
         'source': 'Calculated', 'hidden': False, 'array_mode': None},
 
     'Outer Shield Outer Radius': {
@@ -1086,6 +1106,216 @@ PARAMS_REGISTRY = {
     'Outer Shield Inner Radius': {
         'group': 'Shielding', 'units': 'cm',
         'description': 'Inner radius of the out-of-vessel shield',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'Shielding Dose Limit': {
+        'group': 'Shielding', 'units': 'mrem/h',
+        'description': 'Shutdown photon dose target from activated concrete after reactor removal; not an operating-dose limit (default 0.5).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Irradiation Years': {
+        'group': 'Shielding', 'units': 'years',
+        'description': 'Constant-source concrete irradiation duration (default 60).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Decay Days': {
+        'group': 'Shielding', 'units': 'days',
+        'description': 'Decay time before evaluating shutdown dose (default 90).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Detector Distance': {
+        'group': 'Shielding', 'units': 'cm',
+        'description': 'Detector center height above the pit opening (default 30).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Detector Radius': {
+        'group': 'Shielding', 'units': 'cm',
+        'description': 'Radius of the spherical volume-averaged dose detector (default 10).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Concrete Thickness': {
+        'group': 'Shielding', 'units': 'cm',
+        'description': 'Concrete side-wall and base thickness (default 200).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Concrete Activation Zone Boundaries': {
+        'group': 'Shielding', 'units': 'cm',
+        'description': 'Increasing activation depths from the pit surface; defaults to 2.5% and 12.5% of concrete thickness.',
+        'source': 'User Input', 'hidden': False, 'array_mode': 'summary'},
+
+    'Shielding Pit Clearance': {
+        'group': 'Shielding', 'units': 'cm',
+        'description': 'Clearance between shield and concrete pit (default 10).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Temperature': {
+        'group': 'Shielding', 'units': 'K',
+        'description': 'Shield and concrete transport temperature (default 300).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'WEP Nominal Density': {
+        'group': 'Shielding', 'units': 'g/cm³',
+        'description': 'Nominal WEP density used for both transport and engineering mass before applying the effective density factor (default 1.1).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Batches': {
+        'group': 'Shielding', 'units': '',
+        'description': 'Neutron batches per candidate (default 10).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Particles': {
+        'group': 'Shielding', 'units': '',
+        'description': 'Neutron histories per batch (default 5000).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Photon Batches': {
+        'group': 'Shielding', 'units': '',
+        'description': 'Photon batches; defaults to Shielding Batches.',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Photon Particles': {
+        'group': 'Shielding', 'units': '',
+        'description': 'Initial photon histories per batch (default 50000).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Photon Retry Multiplier': {
+        'group': 'Shielding', 'units': '',
+        'description': 'Photon particle-count multiplier per retry (default 4).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Photon Maximum Retries': {
+        'group': 'Shielding', 'units': '',
+        'description': 'Maximum photon-only retries per candidate attempt (default 1).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Photon Relative Error Target': {
+        'group': 'Shielding', 'units': 'fraction',
+        'description': 'Maximum one-sigma relative dose uncertainty accepted for direct selection or fitting (default 0.30).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Candidate Statistical Retry Multiplier': {
+        'group': 'Shielding', 'units': '',
+        'description': 'Neutron and photon count multiplier per full-candidate retry (default 4).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Candidate Statistical Maximum Retries': {
+        'group': 'Shielding', 'units': '',
+        'description': 'Maximum full activation-plus-photon retries (default 1).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Minimum Thickness': {
+        'group': 'Shielding', 'units': 'cm',
+        'description': 'Minimum search thickness (default 0).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Initial Upper Thickness': {
+        'group': 'Shielding', 'units': 'cm',
+        'description': 'Initial search thickness, separate from the fixed input (default 50).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Maximum Thickness': {
+        'group': 'Shielding', 'units': 'cm',
+        'description': 'Maximum allowed thickness; above-limit extrapolation fails rather than substituting this limit (default 300).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Thickness Growth Factor': {
+        'group': 'Shielding', 'units': '',
+        'description': 'Growth factor for finding a passing bracket (default 1.5).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Thickness Tolerance': {
+        'group': 'Shielding', 'units': 'cm',
+        'description': 'Search spacing and midpoint threshold (default 10); not a guaranteed error bound on the minimum.',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Confirmation Increment': {
+        'group': 'Shielding', 'units': 'cm',
+        'description': 'Upward rounding increment; defaults to half the thickness tolerance.',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Maximum Search Iterations': {
+        'group': 'Shielding', 'units': '',
+        'description': 'Zero skips midpoint refinement; positive values allow at most one midpoint before fitting (default 3).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Extrapolation Confidence Multiplier': {
+        'group': 'Shielding', 'units': '',
+        'description': 'Standard deviations added to fitted dose points (default 1.645); not a confidence bound on thickness.',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Shielding Working Directory': {
+        'group': 'Shielding', 'units': '',
+        'description': 'Persistent parent directory for unique shielding runs (default shielding_runs).',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'Estimated Shutdown Dose Rate (mrem/h)': {
+        'group': 'Shielding', 'units': 'mrem/h',
+        'description': 'Selected shutdown dose; fitted when thickness is extrapolated.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'Estimated Shutdown Dose Rate Std Dev (mrem/h)': {
+        'group': 'Shielding', 'units': 'mrem/h',
+        'description': 'One-sigma statistical dose uncertainty; unavailable for extrapolation.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'Shielding Dose Criterion Met': {
+        'group': 'Shielding', 'units': '',
+        'description': 'True only for a statistically usable direct dose tally at or below the target.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'Shielding Dose Criterion Estimated Met': {
+        'group': 'Shielding', 'units': '',
+        'description': 'True for a direct pass or accepted extrapolation; inspect the extrapolation flag.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'Shielding Thickness Extrapolated': {
+        'group': 'Shielding', 'units': '',
+        'description': 'Thickness inferred beyond resolved dose points, without a directly passing tally.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'Shielding Extrapolated Required Thickness (cm)': {
+        'group': 'Shielding', 'units': 'cm',
+        'description': 'Unrounded tail-fit crossing; unavailable for a direct pass.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'Shielding Calculation Directory': {
+        'group': 'Shielding', 'units': '',
+        'description': 'Unique directory containing inputs, candidates, and summary or failure diagnostics.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'BOL Radial Leakage Fraction': {
+        'group': 'Shielding', 'units': 'fraction',
+        'description': 'Measured BOL core boundary radial leakage per source particle.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'BOL Axial Non-Leakage Probability Used For Shielding': {
+        'group': 'Shielding', 'units': 'fraction',
+        'description': 'Axial correction used for the source; 1 when unavailable.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'BOL Total Leakage Fraction Used For Shielding': {
+        'group': 'Shielding', 'units': 'fraction',
+        'description': 'Core leakage fraction used to normalize the shielding source.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'BOL Core Leakage Source Rate (n/s)': {
+        'group': 'Shielding', 'units': 'n/s',
+        'description': 'Power-normalized core leakage before vessel transport.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'Leakage Source Radius Outside Intake Vessel (cm)': {
+        'group': 'Shielding', 'units': 'cm',
+        'description': 'Outer intake vessel radius used for the shielding source.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'Leakage Source Rate Outside Intake Vessel (n/s)': {
+        'group': 'Shielding', 'units': 'n/s',
+        'description': 'Power-normalized neutron rate after vessel transport.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'Vessel Neutron Transmission Fraction': {
+        'group': 'Shielding', 'units': 'fraction',
+        'description': 'Vessel-transfer leakage per incident core leakage neutron.',
         'source': 'Calculated', 'hidden': False, 'array_mode': None},
 
     # =========================================================
@@ -1330,9 +1560,19 @@ PARAMS_REGISTRY = {
         'description': 'Number of fuel cycles between scheduled inner vessel structure replacements',
         'source': 'User Input', 'hidden': False, 'array_mode': None},
 
+    'A75: Inner Vessel Structure Replacement Period (years)': {
+        'group': 'Operation', 'units': 'years',
+        'description': 'Calendar replacement interval for the inner vessel; overrides the cycle-based input when supplied.',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
     'A75: Reflector Replacement Period (cycles)': {
         'group': 'Operation', 'units': 'cycles',
         'description': 'Number of fuel cycles between scheduled reflector replacements',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'A75: Reflector Replacement Period (years)': {
+        'group': 'Operation', 'units': 'years',
+        'description': 'Calendar replacement interval for the reflector; overrides the cycle-based input when supplied.',
         'source': 'User Input', 'hidden': False, 'array_mode': None},
 
     'A75: Reactor Control Devices Replacement Period (cycles)': {
@@ -1340,14 +1580,29 @@ PARAMS_REGISTRY = {
         'description': 'Number of fuel cycles between scheduled reactor control device replacements',
         'source': 'User Input', 'hidden': False, 'array_mode': None},
 
+    'A75: Reactor Control Devices Replacement Period (years)': {
+        'group': 'Operation', 'units': 'years',
+        'description': 'Calendar replacement interval for reactor control devices; overrides the cycle-based input when supplied.',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
     'A75: Moderator Replacement Period (cycles)': {
         'group': 'Operation', 'units': 'cycles',
         'description': 'Number of complete fuel cycles between moderator replacements',
         'source': 'User Input', 'hidden': False, 'array_mode': None},
 
+    'A75: Moderator Replacement Period (years)': {
+        'group': 'Operation', 'units': 'years',
+        'description': 'Calendar replacement interval for the moderator; overrides the cycle-based input when supplied. If neither is supplied, the existing one-cycle default applies.',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
     'A75: Moderator Booster Replacement Period (cycles)': {
         'group': 'Operation', 'units': 'cycles',
         'description': 'Number of complete fuel cycles between moderator booster replacements',
+        'source': 'User Input', 'hidden': False, 'array_mode': None},
+
+    'A75: Moderator Booster Replacement Period (years)': {
+        'group': 'Operation', 'units': 'years',
+        'description': 'Calendar replacement interval for the moderator booster; overrides the cycle-based input when supplied. If neither is supplied, the existing one-cycle default applies.',
         'source': 'User Input', 'hidden': False, 'array_mode': None},
 
     'Maintenance to Direct Cost Ratio': {
@@ -2146,6 +2401,18 @@ PARAMS_REGISTRY = {
         'description': 'Learning rate for other factory-manufactured components',
         'source': 'User Input', 'hidden': False, 'array_mode': None},
 
+    'UO2 Learning': {
+        'group': 'Learning Rates', 'units': 'fraction',
+        'description': 'Assumed UO2 fuel-fabrication cost reduction per doubling of cumulative deployments; default 0.02.',
+        'source': 'User Input; inferred effective rate, see docs/fuel_fabrication_assumptions.md',
+        'hidden': False, 'array_mode': None},
+
+    'TRISO Learning': {
+        'group': 'Learning Rates', 'units': 'fraction',
+        'description': 'Assumed TRISO fuel-fabrication cost reduction per doubling of cumulative deployments; default 0.13.',
+        'source': 'User Input; inferred effective rate, see docs/fuel_fabrication_assumptions.md',
+        'hidden': False, 'array_mode': None},
+
     'Factory Be': {
         'group': 'Learning Rates', 'units': 'fraction',
         'description': 'Learning rate for factory-manufactured beryllium components',
@@ -2189,6 +2456,16 @@ PARAMS_REGISTRY = {
     'Factory Other Cost Multiplier': {
         'group': 'Learning Rates', 'units': 'fraction',
         'description': 'NOAK cost multiplier for other factory-built components based on Wright\'s Law',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'UO2 Learning Cost Multiplier': {
+        'group': 'Learning Rates', 'units': 'fraction',
+        'description': 'UO2 fabrication NOAK cost multiplier from the assumed learning rate, capped at unit 100.',
+        'source': 'Calculated', 'hidden': False, 'array_mode': None},
+
+    'TRISO Learning Cost Multiplier': {
+        'group': 'Learning Rates', 'units': 'fraction',
+        'description': 'TRISO fabrication NOAK cost multiplier from the assumed learning rate, capped at unit 100.',
         'source': 'Calculated', 'hidden': False, 'array_mode': None},
 
     'Factory Be Cost Multiplier': {

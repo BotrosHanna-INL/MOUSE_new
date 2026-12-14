@@ -5,6 +5,7 @@ import zipfile
 import pandas as pd
 import numpy as np
 import csv
+from core_design.fuel_lifetime import require_cost_eligible_lifetime
 from cost.cost_escalation import escalate_cost_database
 from cost.code_of_account_processing import remove_irrelevant_account, get_estimated_cost_column, find_children_accounts, create_cost_dictionary
 from cost.cost_scaling import scale_cost, scale_redundant_BOP_and_primary_loop, scale_central_facility_cost
@@ -301,29 +302,29 @@ def FOAK_to_NOAK(df, params):
         # Defaults to approximately the 10th unit, with 20 (2×10) units assumed for onsite learning.
     params['Assumed Number Of Units For Onsite Learning'] = params['NOAK Unit Number'] * 2
     
-    for multiplier_type in ['No Learning', 
+    # Older callers may supply the generic categories directly rather than
+    # loading workbook defaults. Preserve their inputs while adding the new
+    # fuel-specific assumptions when absent.
+    params.setdefault('UO2 Learning', 0.02)
+    params.setdefault('TRISO Learning', 0.13)
+    component_learning_types = ['No Learning',
                             'Licensing Learning', 
                             'Factory Primary Structure', 
                             'Factory Drums',
                             'Factory Other', 
                             'Factory Be',
                             'Factory BeO',
-                            'Non-nuclear off-the-shelf']:
+                            'Non-nuclear off-the-shelf',
+                            'UO2 Learning',
+                            'TRISO Learning']
+    for multiplier_type in component_learning_types:
         params[f"{multiplier_type} Cost Multiplier"] = learning_rate_multiplier(params[f'{multiplier_type}'], 
                                                                                 params['NOAK Unit Number'])
     params['Onsite Learning Cost Multiplier'] = learning_rate_multiplier(params['Onsite Learning'], 
                                                                          params['Assumed Number Of Units For Onsite Learning'])
 
     def get_multiplier(multiplier_type):
-        if multiplier_type in ['No Learning', 
-                               'Licensing Learning', 
-                               'Factory Primary Structure', 
-                               'Factory Drums',
-                               'Factory Other', 
-                               'Factory Be',
-                               'Factory BeO',
-                               'Onsite Learning',
-                               'Non-nuclear off-the-shelf']:
+        if multiplier_type in component_learning_types or multiplier_type == 'Onsite Learning':
             return params[f"{multiplier_type} Cost Multiplier"]
         else:
             return np.nan
@@ -348,6 +349,7 @@ def bottom_up_cost_estimate(cost_database_filename, params):
     # This catches cases where a user accidentally defines both ITC and PTC,
     # which are mutually exclusive under the IRA.
     validate_tax_credit_params(params)
+    require_cost_eligible_lifetime(params)
 
     escalated_cost = escalate_cost_database(cost_database_filename, params['Escalation Year'], params)
     escalated_cost_cleaned = remove_irrelevant_account(escalated_cost, params)
@@ -406,6 +408,7 @@ def bottom_up_cost_estimate_central(cost_database_filename, params):
     if not get_central_facility_cost:
         return None
 
+    require_cost_eligible_lifetime(params)
     escalated_central = escalate_cost_database(cost_database_filename,
                                                 params['Escalation Year'],
                                                 params,
